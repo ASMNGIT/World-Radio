@@ -1,4 +1,3 @@
-"use strict";
 const full = $("full"), viz = $("viz"), vx = viz.getContext("2d"), vm = $("vm");
 const NB = 48, bars = new Float32Array(NB), colCache = new Map();
 let raf = 0, bass = 0, mid = 0, hi = 0, kick = 0, lastT = 0, lastBeat = 0, hp = 0, vh = 25, vs = 60, vmsg = "";
@@ -32,7 +31,7 @@ function logoColor(st) {
         let best = -1, bs = 0;
         for (let k = 0; k < 36; k++) { const sc = w[(k + 35) % 36] + w[k] * 2 + w[(k + 1) % 36]; if (sc > bs) { bs = sc; best = k; } }
         if (best >= 0 && bs > 4) return done({ h: best * 10 + 5, s: Math.round(Math.min(90, Math.max(45, sa[best] / w[best] * 100))) });
-      } catch {}
+      } catch { }
       done(fb);
     };
     im.src = st.favicon;
@@ -105,22 +104,61 @@ function wake() {
 }
 function openFull() {
   if (!S.cur) return toast("Choisis d’abord une station");
+  if (!history.state?.full) history.pushState({ full: 1 }, "");   /* le bouton retour ferme la vue */
   full.classList.add("open"); full.setAttribute("aria-hidden", "false"); $("fc").focus({ preventScroll: true });
   wake();
   if (!raf) raf = requestAnimationFrame(frame);
 }
-function closeFull() {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  clearTimeout(idleT); full.classList.remove("idle");
-  full.classList.remove("open"); full.setAttribute("aria-hidden", "true");
+function hideFull() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  clearTimeout(idleT); full.classList.remove("idle", "open"); full.setAttribute("aria-hidden", "true");
 }
+function closeFull() { hideFull(); if (history.state?.full) history.back(); }
 full.addEventListener("pointermove", wake);
 full.addEventListener("pointerdown", wake);
 document.addEventListener("keydown", () => { if (full.classList.contains("open")) wake(); });
 $("ex").onclick = openFull;
 document.querySelector(".np").addEventListener("click", e => { if (!e.target.closest(".like")) openFull(); });
 $("fc").onclick = closeFull;
-$("ff").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : full.requestFullscreen?.())?.catch?.(() => {});
+$("ff").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : full.requestFullscreen?.())?.catch?.(() => { });
 $("fl").onclick = () => S.cur && toggleFav(S.cur);
 $("fprev").onclick = () => step(-1); $("fnext").onclick = () => step(1); $("fpp").onclick = toggle;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && full.classList.contains("open") && !document.fullscreenElement) closeFull(); });
+
+if (history.state?.full) history.replaceState(null, "");
+addEventListener("popstate", () => {
+  const want = !!history.state?.full, open = full.classList.contains("open");
+  if (!want && open) hideFull(); else if (want && !open && S.cur) openFull();
+});
+
+let sy = 0, dy = 0, t0 = 0, drag = false;
+const fm = full.querySelector(".fm");
+full.addEventListener("touchstart", e => {
+  if (e.touches.length !== 1 || !full.classList.contains("open")) return;
+  drag = fm.scrollTop <= 0; sy = e.touches[0].clientY; dy = 0; t0 = performance.now();
+}, { passive: true });
+full.addEventListener("touchmove", e => {
+  if (!drag) return;
+  if (fm.scrollTop > 0) { drag = false; return; }
+  dy = Math.max(0, e.touches[0].clientY - sy);
+  full.style.transition = "none";
+  full.style.transform = `translateY(${dy}px) scale(${1 - Math.min(dy, 400) / 4000})`;
+  full.style.opacity = 1 - Math.min(dy / 500, .6);
+}, { passive: true });
+const endDrag = () => {
+  if (!drag) return; drag = false;
+  const fast = dy / Math.max(1, performance.now() - t0) > .6;
+  full.style.transition = full.style.transform = full.style.opacity = "";
+  if (dy > 140 || (dy > 50 && fast)) closeFull();
+};
+full.addEventListener("touchend", endDrag);
+full.addEventListener("touchcancel", endDrag);
+
+$("fsh").onclick = async () => {
+  if (!S.cur) return;
+  const url = location.href.split("#")[0] + "#/station/" + encodeURIComponent(S.cur.stationuuid);
+  try {
+    if (navigator.share) await navigator.share({ title: S.cur.name, text: "Écoute " + S.cur.name + " sur World Radio", url });
+    else { await navigator.clipboard.writeText(url); toast("Lien copié"); }
+  } catch (e) { if (e.name !== "AbortError") toast("Impossible de partager"); }
+};

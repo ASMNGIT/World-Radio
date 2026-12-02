@@ -1,16 +1,10 @@
-"use strict";
-/* ===== Utilitaires, sécurité et accès API ===== */
 const $ = id => document.getElementById(id);
-const API_BASE = "https://de1.api.radio-browser.info/json";
 
-/* Échappe tout texte inséré dans du HTML (protection XSS) */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clip = (s, n) => String(s ?? "").slice(0, n);
 
-/* N'autorise que des URL http(s) */
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : ""; } catch { return ""; } };
 
-/* Ne garde que les champs attendus et les valide (API ou localStorage) */
 const sanitize = s => {
   if (!s || typeof s !== "object") return null;
   const url = safeUrl(s.url_resolved), id = clip(s.stationuuid, 64);
@@ -41,16 +35,28 @@ async function fetchJSON(url, ms = 10000) {
   } finally { clearTimeout(t); }
 }
 
-/* Nettoie, filtre les flux cassés et déduplique */
+const MIRRORS = ["de1", "nl1", "at1"].map(h => `https://${h}.api.radio-browser.info/json`);
+let mirror = Math.floor(Math.random() * MIRRORS.length);
+async function api(path, ms = 8000) {
+  let last;
+  for (let k = 0; k < MIRRORS.length; k++) {
+    const i = (mirror + k) % MIRRORS.length;
+    try { const d = await fetchJSON(MIRRORS[i] + path, ms); mirror = i; return d; } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+const mixed = s => location.protocol === "https:" && s.url_resolved.startsWith("http:");
 const clean = l => {
   const seen = new Set();
-  return (Array.isArray(l) ? l : []).map(sanitize).filter(s => s && s.ok && !/\.(html?|php|asp)(\?|$)/i.test(s.url_resolved) && !seen.has(s.url_resolved) && seen.add(s.url_resolved));
+  return (Array.isArray(l) ? l : []).map(sanitize).filter(s => s && s.ok && !mixed(s) && !/\.(html?|php|asp)(\?|$)/i.test(s.url_resolved) && !seen.has(s.url_resolved) && seen.add(s.url_resolved));
 };
-const load = async (q, n = 24) => {
-  try { return clean(await fetchJSON(`${API_BASE}/stations/search?${q}${q ? "&" : ""}hidebroken=true&order=clickcount&reverse=true&limit=${n}`)); }
-  catch { return []; }
+const query = (q, n, off = 0) => `/stations/search?${q}${q ? "&" : ""}hidebroken=true&order=clickcount&reverse=true&limit=${n}${off ? "&offset=" + off : ""}`;
+const loadPage = async (q, n, off = 0) => {
+  const raw = await api(query(q, n, off));
+  return { list: clean(raw), end: !Array.isArray(raw) || raw.length < n };
 };
+const load = async (q, n = 24) => { try { return (await loadPage(q, n)).list; } catch { return []; } };
 
-/* Chargement des images : loader tant que l'image arrive, repli propre si elle échoue */
 document.addEventListener("load", e => { const i = e.target; if (i.tagName === "IMG" && i.parentNode) { i.classList.add("ok"); i.parentNode.classList.remove("wait"); } }, true);
 document.addEventListener("error", e => { const i = e.target; if (i.tagName === "IMG" && i.parentNode) { const p = i.parentNode; i.remove(); p.classList.remove("wait"); } }, true);

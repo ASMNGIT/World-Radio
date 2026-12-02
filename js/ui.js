@@ -1,5 +1,3 @@
-"use strict";
-/* ===== État partagé et composants d'interface ===== */
 const S = {
   favs: store.get("favorites", []).map(sanitize).filter(Boolean),
   recent: store.get("recent", []).map(sanitize).filter(Boolean),
@@ -47,5 +45,6 @@ function hearts() { document.querySelectorAll("[data-h]").forEach(b => b.classLi
 function toggleFav(st) {
   S.favs = isFav(st.stationuuid) ? S.favs.filter(f => f.stationuuid !== st.stationuuid) : [...S.favs, st];
   store.set("favorites", S.favs); hearts(); renderLib();
+  if ($("nL")?.classList.contains("on")) library(true);
   toast(isFav(st.stationuuid) ? "Ajoutée à ta bibliothèque" : "Retirée de ta bibliothèque");
 }

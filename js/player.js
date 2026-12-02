@@ -1,9 +1,10 @@
-"use strict";
 const vol = $("vol"), tm = $("tmenu");
 const aP = $("a");
 let audio = aP;
 let aC = null, ctx = null, an = null;
 let tEnd = 0, tTimer = 0, fadeTok = 0, playTok = 0, muted = false;
+let retry = 0, retryT = 0, retrying = false, lost = false, failedTok = 0;
+const MAX_RETRY = 3;
 const corsOk = new Map();
 const fd = new Uint8Array(256);
 S.on = false;
@@ -14,19 +15,39 @@ const target = () => vol.value / 100;
 const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 const setMuted = b => { muted = b; aP.muted = b; if (aC) aC.muted = b; };
 
+function giveUp(msg, canResume) {
+  clearTimeout(retryT); retry = 0; retrying = false; lost = !!canResume; S.on = false;
+  document.body.classList.remove("pl"); audio.volume = target();
+  if (S.cur) $("ns").textContent = sub(S.cur);
+  toast(msg);
+}
+function reconnect() {
+  if (!S.on || !S.cur || failedTok === playTok) return;
+  failedTok = playTok; clearTimeout(retryT);
+  if (!navigator.onLine) return giveUp("Hors ligne : la lecture reprendra au retour du réseau", true);
+  if (retry >= MAX_RETRY) return giveUp("Flux indisponible : " + S.cur.name);
+  const n = ++retry; retrying = true;
+  document.body.classList.remove("pl");
+  $("ns").textContent = `Reconnexion… (${n}/${MAX_RETRY})`;
+  retryT = setTimeout(() => { if (S.on && S.cur) start(true); }, 800 * 2 ** (n - 1));
+}
+addEventListener("online", () => { if (lost && S.cur) { lost = false; toast("Réseau retrouvé, reconnexion…"); start(); } });
+
 function bind(a) {
   a.onplaying = () => {
     if (a !== audio) return;
+    retry = 0; retrying = false; lost = false; clearTimeout(retryT);
     if (a === aC && S.cur) corsOk.set(S.cur.url_resolved, true);
     if (!S.on) return;
     document.body.classList.add("pl"); if (S.cur) $("ns").textContent = sub(S.cur);
   };
   a.onpause = () => { if (a === audio && (a.ended || !S.on)) document.body.classList.remove("pl"); };
-  a.onwaiting = () => { if (a === audio && S.on) $("ns").textContent = "Connexion au flux…"; };
+  a.onwaiting = () => { if (a === audio && S.on && !retrying) $("ns").textContent = "Connexion au flux…"; };
+  a.onended = () => { if (a === audio && S.on) reconnect(); };
   a.onerror = () => {
     if (a !== audio || !S.cur || !S.on) return;
-    if (a === aC && corsOk.get(S.cur.url_resolved) !== true) { corsOk.set(S.cur.url_resolved, false); start(); return; }
-    S.on = false; document.body.classList.remove("pl"); toast("Flux indisponible : " + S.cur.name);
+    if (a === aC && corsOk.get(S.cur.url_resolved) !== true) { corsOk.set(S.cur.url_resolved, false); start(true); return; }
+    reconnect();
   };
 }
 bind(aP);
@@ -63,8 +84,9 @@ function fade(to, ms) {
   });
 }
 
-async function start() {
-  const my = ++playTok; fadeTok++; S.on = true;
+async function start(auto) {
+  const my = ++playTok; fadeTok++; S.on = true; lost = false; retrying = false; clearTimeout(retryT);
+  if (!auto) retry = 0;
   const url = S.cur.url_resolved;
   const cors = corsOk.get(url) !== false && graph();
   const next = cors ? aC : aP, prev = cors ? aP : aC;
@@ -74,30 +96,32 @@ async function start() {
   audio.src = url;
   if (cors && ctx.state === "suspended") ctx.resume().catch(() => {});
   try { await audio.play(); }
-  catch {
+  catch (e) {
     if (my !== playTok) return;
-    if (cors) { corsOk.set(url, false); return start(); }
-    S.on = false; document.body.classList.remove("pl"); audio.volume = target(); toast("Ce flux ne répond pas, essaie une autre station");
-    return;
+    if (cors) { corsOk.set(url, false); return start(true); }
+    if (e && e.name === "NotAllowedError") return giveUp("Appuie sur lecture pour démarrer");
+    return reconnect();
   }
   if (my === playTok) fade(target(), 800);
 }
 
 async function stopSmooth(ms = 500) {
+  clearTimeout(retryT); retry = 0; retrying = false; lost = false;
   S.on = false; document.body.classList.remove("pl");
   if ((await fade(0, ms)) && !S.on) audio.pause();
 }
 
 async function toggle() {
   if (!S.cur) return toast("Choisis d’abord une station");
-  S.on && !audio.paused ? stopSmooth() : start();
+  S.on && (!audio.paused || retrying) ? stopSmooth() : start();
 }
 
 async function play(list, i) {
-  const my = ++playTok, wasOn = S.on && !audio.paused;
+  const my = ++playTok, wasOn = S.on && !audio.paused, prevId = S.cur && S.cur.stationuuid;
   S.Q = list; S.qi = i; S.cur = list[i];
   S.recent = [S.cur, ...S.recent.filter(r => r.stationuuid !== S.cur.stationuuid)].slice(0, 12); store.set("recent", S.recent);
   renderNow();
+  if (!(wasOn && prevId === S.cur.stationuuid)) api("/url/" + encodeURIComponent(S.cur.stationuuid)).catch(() => {});
   if (wasOn) { document.body.classList.remove("pl"); if (!(await fade(0, 260)) || my !== playTok) return; }
   start();
 }
@@ -126,6 +150,7 @@ function renderVol() {
   $("mute").title = v === 0 ? "Réactiver le son" : "Muet";
 }
 vol.oninput = () => { fadeTok++; setMuted(false); audio.volume = target(); store.set("vol", +vol.value); renderVol(); };
+const volBy = d => { vol.value = Math.min(100, Math.max(0, +vol.value + d)); vol.oninput(); toast("Volume " + vol.value + " %"); };
 $("mute").onclick = () => {
   if (muted || +vol.value === 0) { setMuted(false); if (+vol.value === 0) { vol.value = 50; audio.volume = .5; } } else setMuted(true);
   renderVol();
@@ -152,8 +177,17 @@ function setTimer(m) {
 }
 $("tm").onclick = e => { e.stopPropagation(); tmRender(); tm.classList.toggle("open"); };
 document.addEventListener("click", e => { if (!tm.contains(e.target)) tm.classList.remove("open"); });
+
 document.addEventListener("keydown", e => {
-  if (["INPUT", "BUTTON"].includes(e.target.tagName) || e.ctrlKey || e.metaKey) return;
-  if (e.code === "Space") { e.preventDefault(); toggle(); }
-  else if (e.key === "m" || e.key === "M") $("mute").click();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, tag = t.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || t.isContentEditable) return;
+  const k = e.key, big = $("full").classList.contains("open");
+  if (k === " ") { if (tag === "BUTTON") return; e.preventDefault(); toggle(); }
+  else if (k === "ArrowRight") step(1);
+  else if (k === "ArrowLeft") step(-1);
+  else if ((k === "ArrowUp" || k === "ArrowDown") && (big || e.shiftKey)) { e.preventDefault(); volBy(k === "ArrowUp" ? 5 : -5); }
+  else if (k === "m" || k === "M") $("mute").click();
+  else if (k === "f" || k === "F") S.cur && toggleFav(S.cur);
+  else if (k === "/") { e.preventDefault(); $("q").focus(); }
 });
