@@ -219,7 +219,37 @@ body.pl .fcv .cv{transform:scale(calc(1 + var(--bass,0)*.14));transition:none}
 #full.open .fi>*{animation:up .6s var(--ease) both}
 #full.open .fi>:nth-child(1){animation-delay:.18s}#full.open .fi>:nth-child(2){animation-delay:.24s}#full.open .fi>:nth-child(3){animation-delay:.3s}
 #full.open .fi>:nth-child(4){animation-delay:.36s}#full.open .fi>:nth-child(5){animation-delay:.42s}
+.nav .mob{display:none}
+.pg{overflow-anchor:none}
+.more{display:grid;place-items:center;min-height:64px;margin-top:8px}
+.more.ld::after{content:"";width:22px;height:22px;border-radius:50%;border:2px solid #444;border-top-color:var(--ac);animation:spin .8s linear infinite}
+.retry{padding:10px 22px;border-radius:50px;background:#ffffff14;font-weight:600}
+.retry:hover{background:#ffffff26}
+#full{overscroll-behavior:contain}
 @media(max-width:820px){
-  .fm{flex-direction:column;text-align:center;justify-content:center;gap:26px;padding-bottom:calc(4vh + env(safe-area-inset-bottom,0px))}
-  .fcv .cv{width:min(76vw,40vh)}.fi{align-items:center}.fv{width:100%;margin-top:22px}.fbtns{margin-top:22px;gap:24px}
+  body{grid-template:"main" 1fr "bar" auto "side" auto/1fr;gap:6px;padding:6px 6px 0}
+  #lib,.logo,#hb{display:none}
+  .nav .mob{display:flex}
+
+  #side>.pan:first-child{flex:1;padding:0 0 env(safe-area-inset-bottom,0px);background:transparent;border-radius:0;overflow:visible}
+  #side{border-top:1px solid var(--line);margin:0 -6px}
+  .nav{flex-direction:row;margin:0;gap:0}
+  .nav button{flex:1;flex-direction:column;gap:4px;font-size:.68rem;justify-content:center;padding:10px 4px 8px;border-radius:0}
+  .nav button svg{width:24px;height:24px}
+
+  .top{padding:12px 14px}
+  .sb{max-width:none}
+  .wrap{padding:6px 14px 24px}
+  h1{font-size:1.7rem}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .shelf{grid-auto-columns:150px}
+  .go,.hr{opacity:1}
+
+  #bar{grid-template-columns:1fr auto auto;gap:4px;padding:8px 10px;background:var(--elev);border-radius:12px}
+  .np .cv{width:44px;height:44px}
+  .live,.btns .sk,#mute,.rng,#ex{display:none}
+  .rt{gap:0}
+  .np .like{display:flex}
+  #pp{width:44px;height:44px}
+  #tmenu{bottom:62px}
 }
