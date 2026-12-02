@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: http: data:; media-src https: http:; connect-src https://*.api.radio-browser.info; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: http: data:; media-src https: http:; connect-src https://*.api.radio-browser.info; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="World Radio : écoute des milliers de radios du monde entier en direct.">
 <meta name="theme-color" content="#000000">
@@ -14,6 +15,7 @@
 <body>
 <svg class="sprite" aria-hidden="true" width="0" height="0">
  <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></symbol>
  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></symbol>
  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
@@ -34,11 +36,13 @@
 <aside id="side">
   <div class="pan">
     <div class="logo"><svg class="ic"><use href="#i-logo"/></svg><span>World Radio</span></div>
-    <nav class="nav">
-      <button id="nH" class="on"><svg class="ic"><use href="#i-home"/></svg><span>Accueil</span></button>
-      <button id="nB"><svg class="ic"><use href="#i-grid"/></svg><span>Parcourir</span></button>
-    </nav>
-  </div>
+      <nav class="nav">
+        <button id="nH" class="on"><svg class="ic"><use href="#i-home"/></svg><span>Accueil</span></button>
+        <button id="nS" class="mob"><svg class="ic"><use href="#i-search"/></svg><span>Recherche</span></button>
+        <button id="nB"><svg class="ic"><use href="#i-grid"/></svg><span>Parcourir</span></button>
+        <button id="nL" class="mob"><svg class="ic"><use href="#i-heart"/></svg><span>Favoris</span></button>
+      </nav>
+    </div>
   <div class="pan" id="lib"></div>
 </aside>
 
@@ -91,6 +95,7 @@
         <button id="fprev" title="Précédente" aria-label="Précédente"><svg class="ic f"><use href="#i-prev"/></svg></button>
         <button id="fpp" title="Lecture / pause" aria-label="Lecture / pause"><svg class="ic f p1"><use href="#i-play"/></svg><svg class="ic f p2"><use href="#i-pause"/></svg></button>
         <button id="fnext" title="Suivante" aria-label="Suivante"><svg class="ic f"><use href="#i-next"/></svg></button>
+        <button id="fsh" title="Partager" aria-label="Partager"><svg class="ic"><use href="#i-share"/></svg></button>
       </div>
     </div>
   </div>
