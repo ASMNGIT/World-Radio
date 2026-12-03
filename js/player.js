@@ -47,6 +47,8 @@ function bind(a) {
   a.onerror = () => {
     if (a !== audio || !S.cur || !S.on) return;
     if (a === aC && corsOk.get(S.cur.url_resolved) !== true) { corsOk.set(S.cur.url_resolved, false); start(true); return; }
+    const code = a.error && a.error.code;
+    if (code === 3 || code === 4) return giveUp("Format de flux non lisible par ce navigateur : " + S.cur.name);
     reconnect();
   };
 }
@@ -94,12 +96,13 @@ async function start(auto) {
   audio = next; S.real = cors; audio.muted = muted;
   audio.volume = canFade ? 0 : target();
   audio.src = url;
-  if (cors && ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (cors && ctx.state === "suspended") ctx.resume().catch(() => { });
   try { await audio.play(); }
   catch (e) {
     if (my !== playTok) return;
     if (cors) { corsOk.set(url, false); return start(true); }
     if (e && e.name === "NotAllowedError") return giveUp("Appuie sur lecture pour démarrer");
+    if (e && e.name === "NotSupportedError") return giveUp("Format de flux non lisible par ce navigateur : " + S.cur.name);
     return reconnect();
   }
   if (my === playTok) fade(target(), 800);
@@ -121,7 +124,7 @@ async function play(list, i) {
   S.Q = list; S.qi = i; S.cur = list[i];
   S.recent = [S.cur, ...S.recent.filter(r => r.stationuuid !== S.cur.stationuuid)].slice(0, 12); store.set("recent", S.recent);
   renderNow();
-  if (!(wasOn && prevId === S.cur.stationuuid)) api("/url/" + encodeURIComponent(S.cur.stationuuid)).catch(() => {});
+  if (!(wasOn && prevId === S.cur.stationuuid)) api("/url/" + encodeURIComponent(S.cur.stationuuid)).catch(() => { });
   if (wasOn) { document.body.classList.remove("pl"); if (!(await fade(0, 260)) || my !== playTok) return; }
   start();
 }

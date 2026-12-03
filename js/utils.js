@@ -15,8 +15,14 @@ const sanitize = s => {
 
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {  } }
 };
+
+const lowEnd = () => (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || matchMedia("(prefers-reduced-motion:reduce)").matches;
+let LITE = (() => { const v = store.get("lite", null); return v === null ? !!lowEnd() : !!v; })();
+const applyLite = () => document.documentElement.classList.toggle("lite", LITE);
+const setLite = b => { LITE = b; store.set("lite", b); applyLite(); };
+applyLite();
 
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const ic = (n, c = "") => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
@@ -35,17 +41,22 @@ async function fetchJSON(url, ms = 10000) {
   } finally { clearTimeout(t); }
 }
 
-const MIRRORS = ["de1", "nl1", "at1"].map(h => `https://${h}.api.radio-browser.info/json`);
-let mirror = Math.floor(Math.random() * MIRRORS.length);
+let MIRRORS = ["https://de1.api.radio-browser.info/json"], mirror = 0;
+(async () => {
+  try {
+    const l = await fetchJSON("https://all.api.radio-browser.info/json/servers", 5000);
+    const names = [...new Set((Array.isArray(l) ? l : []).map(x => String(x && x.name || "")).filter(n => /^[a-z0-9-]+\.api\.radio-browser\.info$/.test(n)))];
+    if (names.length) { MIRRORS = names.map(n => `https://${n}/json`); mirror = Math.floor(Math.random() * MIRRORS.length); }
+  } catch { /* on garde de1 */ }
+})();
 async function api(path, ms = 8000) {
   let last;
-  for (let k = 0; k < MIRRORS.length; k++) {
+  for (let k = 0, n = Math.min(3, MIRRORS.length); k < n; k++) {
     const i = (mirror + k) % MIRRORS.length;
     try { const d = await fetchJSON(MIRRORS[i] + path, ms); mirror = i; return d; } catch (e) { last = e; }
   }
   throw last;
 }
-
 const mixed = s => location.protocol === "https:" && s.url_resolved.startsWith("http:");
 const clean = l => {
   const seen = new Set();
@@ -56,7 +67,7 @@ const loadPage = async (q, n, off = 0) => {
   const raw = await api(query(q, n, off));
   return { list: clean(raw), end: !Array.isArray(raw) || raw.length < n };
 };
-const load = async (q, n = 24) => { try { return (await loadPage(q, n)).list; } catch { return []; } };
+const load = async (q, n = LITE ? 12 : 24) => { try { return (await loadPage(q, n)).list; } catch { return []; } };
 
 document.addEventListener("load", e => { const i = e.target; if (i.tagName === "IMG" && i.parentNode) { i.classList.add("ok"); i.parentNode.classList.remove("wait"); } }, true);
 document.addEventListener("error", e => { const i = e.target; if (i.tagName === "IMG" && i.parentNode) { const p = i.parentNode; i.remove(); p.classList.remove("wait"); } }, true);

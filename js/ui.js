@@ -24,7 +24,7 @@ function tile(st, list, i) {
   const d = document.createElement("div"); d.className = "tile"; d.dataset.id = st.stationuuid;
   d.innerHTML = `${cover(st)}<b>${esc(st.name)}</b>`; d.onclick = () => play(list, i); return stagger(d, i);
 }
-function skeleton(n = 8, cls = "shelf") {
+function skeleton(n = LITE ? 4 : 8, cls = "shelf") {
   const d = document.createElement("div"); d.className = cls;
   d.innerHTML = '<div class="card sk"><div class="cv wait"></div><i class="bar"></i><i class="bar s"></i></div>'.repeat(n); return d;
 }
